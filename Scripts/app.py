@@ -236,8 +236,20 @@ def clean_youtube_title(title_str):
 
 def extract_title_and_artist(youtube_title):
     title = youtube_title.strip()
-    if ' - ' in title:
-        parts = title.split(' - ', 1)
+    # Normalizar separadores comunes en YouTube: guion medio (–), guion largo (—), doble barra (//) y barra vertical (|)
+    normalized = title.replace(" – ", " - ").replace(" — ", " - ")
+    if ' - ' in normalized:
+        parts = normalized.split(' - ', 1)
+        artist = parts[0].strip()
+        song = parts[1].strip()
+        return clean_youtube_title(song), clean_youtube_title(artist)
+    elif ' // ' in normalized:
+        parts = normalized.split(' // ', 1)
+        artist = parts[0].strip()
+        song = parts[1].strip()
+        return clean_youtube_title(song), clean_youtube_title(artist)
+    elif ' | ' in normalized:
+        parts = normalized.split(' | ', 1)
         artist = parts[0].strip()
         song = parts[1].strip()
         return clean_youtube_title(song), clean_youtube_title(artist)
@@ -297,25 +309,113 @@ def apply_anti_copyright_effects(cancion, pitch, bass, pan, pan_dinamico=False):
         
     return cancion
 
-def get_cached_audio(url, ffmpeg_path, js_runtimes, log_func=print):
-    url = sanitize_youtube_url(url)
+def resolve_search_to_video_url(query: str, max_duration: int = 600, js_runtimes=None, ffmpeg_path=""):
+    """
+    Resuelve consultas de búsqueda (ytsearch o texto plano) al URL del video más relevante,
+    descartando directos, podcasts o videos largos (>10 min) para proteger la RAM y CPU de la PC.
+    """
+    clean_query = query.strip()
+    if clean_query.lower().startswith("ytsearch"):
+        clean_query = re.sub(r'^ytsearch\d*:\s*', '', clean_query, flags=re.I)
+        
+    candidates_queries = [
+        f"ytsearch5:{clean_query}",
+    ]
+    # Si la búsqueda tiene texto entre paréntesis (álbum, subtítulo) que suele dar 0 resultados en YouTube,
+    # agregar búsqueda alternativa limpia sin paréntesis
+    if "(" in clean_query and ")" in clean_query:
+        no_parens = re.sub(r'\(.*?\)', '', clean_query).strip()
+        if no_parens:
+            candidates_queries.append(f"ytsearch5:{no_parens}")
+            
+    ydl_opts = {
+        "extract_flat": True,
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+    }
+    if js_runtimes:
+        ydl_opts["js_runtimes"] = js_runtimes
+    if ffmpeg_path and os.path.exists(ffmpeg_path):
+        ydl_opts["ffmpeg_location"] = ffmpeg_path
+
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        for q in candidates_queries:
+            try:
+                res = ydl.extract_info(q, download=False)
+                if not res:
+                    continue
+                entries = res.get("entries", [])
+                for entry in entries:
+                    if not entry:
+                        continue
+                    dur = entry.get("duration")
+                    # Verificar que tenga duración válida y sea menor o igual al límite (10 min)
+                    if dur is not None and 10 <= dur <= max_duration:
+                        vid_id = entry.get("id")
+                        vid_url = f"https://www.youtube.com/watch?v={vid_id}" if vid_id else entry.get("url")
+                        return vid_url, entry.get("title"), dur
+            except Exception:
+                pass
+    return None, None, None
+
+def get_cached_audio(url, ffmpeg_path, js_runtimes, log_func=print, max_duration_sec=600):
+    url = url.strip() if url else ""
+    resolved_title = None
+
+    # Si la URL es una búsqueda (ytsearch) o texto plano (sin http), resolverla de forma segura
+    is_search = url.lower().startswith("ytsearch") or (not url.startswith("http://") and not url.startswith("https://"))
+    if is_search:
+        log_func(f"🔎 Buscando canción segura para: {url}")
+        resolved_url, search_title, dur = resolve_search_to_video_url(
+            url, max_duration=max_duration_sec, js_runtimes=js_runtimes, ffmpeg_path=ffmpeg_path
+        )
+        if not resolved_url:
+            raise Exception(f"No se encontró ninguna canción válida para '{url}' (todas duran más de {max_duration_sec // 60}m o no existen).")
+        mins = int(dur // 60)
+        secs = int(dur % 60)
+        log_func(f"🎯 Búsqueda encontrada: '{search_title}' ({mins}:{secs:02d}) -> {resolved_url}")
+        url = resolved_url
+        resolved_title = search_title
+    else:
+        url = sanitize_youtube_url(url)
+
     url_hash = hashlib.md5(url.encode()).hexdigest()
     cached_file = os.path.join(CACHE_FOLDER, f"{url_hash}.mp3")
     meta_path = os.path.join(CACHE_FOLDER, f"{url_hash}.json")
     
     if os.path.exists(cached_file) and os.path.exists(meta_path):
         try:
+            # Validar tamaño del archivo en caché (< 100MB) para evitar usar archivos corruptos gigantes
+            if os.path.getsize(cached_file) > 100 * 1024 * 1024:
+                raise Exception("Archivo en caché demasiado grande (>100MB), descartando.")
+                
             with open(meta_path, "r", encoding="utf-8") as f:
                 meta = json.load(f)
             log_func(f"⚡ [Caché] Reutilizando audio crudo para: {meta.get('title', 'Unknown')}")
             return cached_file, meta.get("title", "Unknown")
         except Exception as e:
-            log_func(f"⚠️ Caché corrupta, descargando de nuevo: {e}")
+            log_func(f"⚠️ Caché corrupta o inválida, descartando: {e}")
+            for f_path in [cached_file, meta_path]:
+                if os.path.exists(f_path):
+                    try:
+                        os.remove(f_path)
+                    except Exception:
+                        pass
             
     try:
         log_func(f"📥 Descargando audio original: {url}")
     except Exception:
         pass
+
+    def filter_duration_and_size(info_dict, *, incomplete):
+        dur = info_dict.get("duration")
+        if dur is not None and dur > max_duration_sec:
+            return f"Video demasiado largo ({int(dur)}s). Límite permitido: {max_duration_sec // 60} minutos."
+        filesize = info_dict.get("filesize") or info_dict.get("filesize_approx")
+        if filesize is not None and filesize > 100 * 1024 * 1024:
+            return "Archivo demasiado grande (>100MB)."
+        return None
 
     ydl_opts = {
         "format": "bestaudio/best",
@@ -323,9 +423,11 @@ def get_cached_audio(url, ffmpeg_path, js_runtimes, log_func=print):
         "outtmpl": {"default": os.path.join(CACHE_FOLDER, f"{url_hash}.%(ext)s")},
         "quiet": True,
         "no_warnings": True,
+        "color": "no_color",
         "extract_flat": False,
         "noplaylist": True,
-        "extractor_args": {"youtube": {"player_client": ["android", "web"]}}
+        "match_filter": filter_duration_and_size,
+        "max_filesize": 100 * 1024 * 1024,
     }
     if js_runtimes:
         ydl_opts["js_runtimes"] = js_runtimes
@@ -336,14 +438,22 @@ def get_cached_audio(url, ffmpeg_path, js_runtimes, log_func=print):
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=True)
         if not info:
-            raise Exception("No se pudo extraer información.")
+            raise Exception("No se pudo extraer información del video.")
+            
+        dur = info.get("duration")
+        if dur and dur > max_duration_sec:
+            raise Exception(f"El video dura {int(dur // 60)}m {int(dur % 60)}s. El límite máximo para canciones es de {max_duration_sec // 60} minutos.")
+            
         if 'entries' in info and len(info['entries']) > 0:
-            title = info['entries'][0].get("title", "Unknown")
+            valid_entries = [e for e in info['entries'] if e]
+            if not valid_entries:
+                raise Exception(f"No se encontró ningún video que cumpla el límite de duración (<{max_duration_sec // 60}m).")
+            title = valid_entries[0].get("title", resolved_title or "Unknown")
         else:
-            title = info.get("title", "Unknown")
+            title = info.get("title", resolved_title or "Unknown")
             
     if not os.path.exists(cached_file):
-        raise Exception("La descarga falló silenciosamente (puede que el video esté bloqueado o restringido por edad).")
+        raise Exception("La descarga no produjo archivo o fue descartada por superar los límites de duración/tamaño (máx 10m / 100MB).")
         
     with open(meta_path, "w", encoding="utf-8") as f:
         json.dump({"title": title}, f)
@@ -427,7 +537,10 @@ def process_single_task(task, folder_name, ffmpeg_path, js_runtimes, force_overw
         
         cancion = AudioSegment.from_file(filename_mp3)
         end_ms = start_ms + dur_ms if dur_ms > 0 else len(cancion)
-        if start_ms > 0 or dur_ms > 0: cancion = cancion[start_ms:end_ms]
+        if start_ms > 0 or dur_ms > 0:
+            cancion = cancion[start_ms:end_ms]
+        if len(cancion) == 0:
+            raise Exception(f"El intervalo de corte ({start_ms}ms a {end_ms}ms) no contiene audio o está fuera de la duración del video.")
         if speed > 1.0: cancion = speedup(cancion, playback_speed=speed)
         cancion = apply_anti_copyright_effects(cancion, pitch, bass, pan, pan_dinamico)
         
@@ -597,48 +710,58 @@ def process_tasks(folder_name, tasks, force_overwrite=False):
     failed_items = []
     all_results = []
     
-    ffmpeg_path = setup_ffmpeg()
-    js_runtimes = get_js_runtimes()
-        
-    valid_tasks = [t for t in tasks if t.get("url", "").strip()]
-    total_tasks = len(valid_tasks)
-
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
-        futures = {executor.submit(process_single_task, task, folder_name, ffmpeg_path, js_runtimes, force_overwrite): task for task in valid_tasks}
-        
-        pendientes = set(futures.keys())
-        while pendientes:
-            job_status["elapsed_seconds"] = round(time.time() - start_time, 1)
-            if job_status.get("abort_requested"):
-                add_log("🛑 --- PROCESAMIENTO DETENIDO ---")
-                for f in pendientes: f.cancel()
-                break
-                
-            hechos, pendientes = concurrent.futures.wait(pendientes, timeout=1.0, return_when=concurrent.futures.FIRST_COMPLETED)
+    try:
+        ffmpeg_path = setup_ffmpeg()
+        js_runtimes = get_js_runtimes()
             
-            for future in hechos:
-                res = future.result()
-                all_results.append(res)
-                if res["status"] == "success": success_count += 1
-                elif res["status"] == "skipped_existing": skipped_existing_count += 1
-                elif res["status"] == "error":
-                    error_count += 1
-                    failed_items.append({"url": res.get("url", ""), "error": res.get("error", ""), "task": res.get("task", {})})
+        valid_tasks = [t for t in tasks if t.get("url", "").strip()]
+        total_tasks = len(valid_tasks)
 
-    elapsed = round(time.time() - start_time, 1)
-    mins = int(elapsed // 60)
-    secs = int(elapsed % 60)
-    time_str = f"{mins}m {secs}s" if mins > 0 else f"{secs}s"
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+            futures = {executor.submit(process_single_task, task, folder_name, ffmpeg_path, js_runtimes, force_overwrite): task for task in valid_tasks}
+            
+            pendientes = set(futures.keys())
+            while pendientes:
+                job_status["elapsed_seconds"] = round(time.time() - start_time, 1)
+                if job_status.get("abort_requested"):
+                    add_log("🛑 --- PROCESAMIENTO DETENIDO ---")
+                    for f in pendientes: f.cancel()
+                    break
+                    
+                hechos, pendientes = concurrent.futures.wait(pendientes, timeout=1.0, return_when=concurrent.futures.FIRST_COMPLETED)
+                
+                for future in hechos:
+                    try:
+                        res = future.result()
+                    except Exception as f_err:
+                        res = {
+                            "status": "error",
+                            "error": str(f_err),
+                            "task": futures.get(future, {})
+                        }
+                    all_results.append(res)
+                    if res.get("status") == "success": success_count += 1
+                    elif res.get("status") == "skipped_existing": skipped_existing_count += 1
+                    elif res.get("status") == "error":
+                        error_count += 1
+                        failed_items.append({"url": res.get("url", ""), "error": res.get("error", ""), "task": res.get("task", {})})
 
-    add_log("--- RESUMEN DEL PROCESO ---")
-    add_log(f"Total: {total_tasks} | Correctas: {success_count} | Errores: {error_count} | Existentes omitidas: {skipped_existing_count}")
-    add_log(f"⏱️ Tiempo total del proceso: {time_str} ({elapsed}s)")
-    
-    job_status["is_processing"] = False
-    job_status["elapsed_seconds"] = elapsed
-    job_status["task_results"] = all_results
-    job_status["failed_items"] = [item["task"] for item in failed_items]
-    add_log("--- FINALIZADO ---")
+        elapsed = round(time.time() - start_time, 1)
+        mins = int(elapsed // 60)
+        secs = int(elapsed % 60)
+        time_str = f"{mins}m {secs}s" if mins > 0 else f"{secs}s"
+
+        add_log("--- RESUMEN DEL PROCESO ---")
+        add_log(f"Total: {total_tasks} | Correctas: {success_count} | Errores: {error_count} | Existentes omitidas: {skipped_existing_count}")
+        add_log(f"⏱️ Tiempo total del proceso: {time_str} ({elapsed}s)")
+    except Exception as batch_err:
+        add_log(f"❌ Error crítico en ejecución por lotes: {str(batch_err)}")
+    finally:
+        job_status["is_processing"] = False
+        job_status["elapsed_seconds"] = round(time.time() - start_time, 1)
+        job_status["task_results"] = all_results
+        job_status["failed_items"] = [item["task"] for item in failed_items]
+        add_log("--- FINALIZADO ---")
 
 @app.route("/")
 def index():
@@ -750,65 +873,115 @@ def git_sync_api():
 
 CDN_REPO_BASE = "https://cdn.jsdelivr.net/gh/DeliaDevS2/ringtones-data@main"
 
+def _get_cdn_base():
+    try:
+        import subir_r2
+        url = subir_r2.load_r2_config().get("public_base_url", "").strip().rstrip("/")
+        if url and "<" not in url:
+            return url
+    except Exception:
+        pass
+    return CDN_REPO_BASE
+
+def _get_r2_keys_safe(safe_folder):
+    try:
+        import subir_r2
+        if subir_r2.is_r2_configured():
+            return subir_r2.list_bucket_objects(prefix=safe_folder), True
+    except Exception as e:
+        add_log(f"⚠️ No se pudo consultar R2 para {safe_folder}: {e}")
+    return {}, False
+
 @app.route("/api/catalog/<folder>", methods=["GET"])
 def get_catalog_songs(folder):
     safe_folder = re.sub(r'[^a-zA-Z0-9_\-]', '', folder).strip()
     if not safe_folder:
         return jsonify({"error": "Carpeta inválida"}), 400
-        
+
+    source_mode = (request.args.get("source") or "local").strip().lower()
+    cdn_base = _get_cdn_base()
     folder_dir = os.path.join(base_dir, safe_folder)
-    if not os.path.isdir(folder_dir):
+    if not os.path.isdir(folder_dir) and source_mode != "cloud":
         return jsonify({"error": f"La carpeta '{safe_folder}' no existe."}), 404
-        
-    json_path = os.path.join(folder_dir, "ringtones.json")
-    if not os.path.isfile(json_path):
-        return jsonify({"folder": safe_folder, "songs": [], "has_json": False})
-        
-    with db_lock:
+
+    r2_objects, r2_enabled = _get_r2_keys_safe(safe_folder)
+    songs = []
+    has_json = False
+
+    if source_mode == "cloud":
+        import requests
+        cloud_json_url = f"{cdn_base}/{safe_folder}/ringtones.json?t={int(time.time() * 1000)}"
         try:
-            with open(json_path, "r", encoding="utf-8-sig") as f:
-                content = f.read().strip()
-                songs = json.loads(content) if content else []
+            resp = requests.get(cloud_json_url, timeout=12)
+            if resp.status_code == 404:
+                return jsonify({"folder": safe_folder, "songs": [], "has_json": False, "source": "cloud", "r2_enabled": r2_enabled})
+            resp.raise_for_status()
+            songs = resp.json() if resp.text.strip() else []
+            has_json = True
         except Exception as e:
-            return jsonify({"error": f"Error leyendo ringtones.json: {str(e)}", "songs": []}), 500
+            return jsonify({"error": f"Error leyendo catálogo en la nube R2: {str(e)}", "songs": []}), 502
+    else:
+        json_path = os.path.join(folder_dir, "ringtones.json")
+        if not os.path.isfile(json_path):
+            return jsonify({"folder": safe_folder, "songs": [], "has_json": False, "source": "local", "r2_enabled": r2_enabled})
+        with db_lock:
+            try:
+                with open(json_path, "r", encoding="utf-8-sig") as f:
+                    content = f.read().strip()
+                    songs = json.loads(content) if content else []
+                    has_json = True
+            except Exception as e:
+                return jsonify({"error": f"Error leyendo ringtones.json: {str(e)}", "songs": []}), 500
 
     enriched = []
     for item in songs:
         song_id = str(item.get("id", ""))
         audio_rel = item.get("audioPath", "")
         poster_rel = item.get("posterPath", "")
-        
-        # 1. Comprobar existencia física local
-        audio_full = os.path.join(folder_dir, audio_rel.replace("/", os.sep)) if audio_rel else ""
-        poster_full = os.path.join(folder_dir, poster_rel.replace("/", os.sep)) if poster_rel else ""
-        
+        audio_rel_clean = audio_rel.split("?", 1)[0]
+        poster_rel_clean = poster_rel.split("?", 1)[0]
+
+        audio_full = os.path.join(folder_dir, audio_rel_clean.replace("/", os.sep)) if audio_rel_clean else ""
+        poster_full = os.path.join(folder_dir, poster_rel_clean.replace("/", os.sep)) if poster_rel_clean else ""
+
         has_local_audio = bool(audio_full and os.path.isfile(audio_full))
         has_local_poster = bool(poster_full and os.path.isfile(poster_full))
-        
-        # 2. URLs de audio e imagen (Fallback transparente a CDN si no está en local)
-        if has_local_audio:
-            audio_url = f"/api/media/{safe_folder}/{audio_rel}"
-            audio_source = "local"
-            audio_size_kb = round(os.path.getsize(audio_full) / 1024, 1)
-        elif audio_rel:
-            audio_url = f"{CDN_REPO_BASE}/{safe_folder}/{audio_rel}"
-            audio_source = "cdn"
-            audio_size_kb = 0
-        else:
-            audio_url = ""
-            audio_source = "none"
-            audio_size_kb = 0
 
-        if has_local_poster:
-            poster_url = f"/api/media/{safe_folder}/{poster_rel}"
-            poster_source = "local"
-        elif poster_rel:
-            poster_url = f"{CDN_REPO_BASE}/{safe_folder}/{poster_rel}"
-            poster_source = "cdn"
+        r2_audio_key = f"{safe_folder}/{audio_rel_clean}".replace("\\", "/").lstrip("/") if audio_rel_clean else ""
+        r2_poster_key = f"{safe_folder}/{poster_rel_clean}".replace("\\", "/").lstrip("/") if poster_rel_clean else ""
+        in_r2_audio = (r2_audio_key in r2_objects) if r2_enabled else None
+        in_r2_poster = (r2_poster_key in r2_objects) if (r2_enabled and poster_rel_clean) else None
+
+        if source_mode == "cloud":
+            audio_url = f"{cdn_base}/{safe_folder}/{audio_rel}" if audio_rel else ""
+            audio_source = "cdn" if audio_url else "none"
+            audio_size_kb = round(r2_objects[r2_audio_key]["size"] / 1024, 1) if (r2_enabled and r2_audio_key in r2_objects) else (round(os.path.getsize(audio_full) / 1024, 1) if has_local_audio else 0)
+            poster_url = f"{cdn_base}/{safe_folder}/{poster_rel}" if poster_rel else ""
+            poster_source = "cdn" if poster_url else "none"
         else:
-            poster_url = ""
-            poster_source = "none"
-        
+            if has_local_audio:
+                audio_url = f"/api/media/{safe_folder}/{audio_rel}"
+                audio_source = "local"
+                audio_size_kb = round(os.path.getsize(audio_full) / 1024, 1)
+            elif audio_rel:
+                audio_url = f"{cdn_base}/{safe_folder}/{audio_rel}"
+                audio_source = "cdn"
+                audio_size_kb = 0
+            else:
+                audio_url = ""
+                audio_source = "none"
+                audio_size_kb = 0
+
+            if has_local_poster:
+                poster_url = f"/api/media/{safe_folder}/{poster_rel}"
+                poster_source = "local"
+            elif poster_rel:
+                poster_url = f"{cdn_base}/{safe_folder}/{poster_rel}"
+                poster_source = "cdn"
+            else:
+                poster_url = ""
+                poster_source = "none"
+
         enriched.append({
             "id": song_id,
             "title": item.get("title", ""),
@@ -821,12 +994,22 @@ def get_catalog_songs(folder):
             "has_poster": bool(poster_url),
             "has_local_poster": has_local_poster,
             "poster_source": poster_source,
+            "in_r2": in_r2_audio,
+            "in_r2_poster": in_r2_poster,
+            "r2_enabled": r2_enabled,
             "audio_size_kb": audio_size_kb,
             "audio_url": audio_url,
             "poster_url": poster_url
         })
 
-    return jsonify({"folder": safe_folder, "songs": enriched, "has_json": True, "total": len(enriched)})
+    return jsonify({
+        "folder": safe_folder,
+        "songs": enriched,
+        "has_json": has_json,
+        "total": len(enriched),
+        "source": source_mode,
+        "r2_enabled": r2_enabled
+    })
 
 @app.route("/api/media/<folder>/<path:filename>")
 def serve_media(folder, filename):
@@ -897,7 +1080,7 @@ def edit_catalog_song(folder, song_id):
                 img_path = os.path.join(images_dir, img_name)
                 with open(img_path, "wb") as f_img:
                     f_img.write(img_bytes)
-                target_song["posterPath"] = f"images/{img_name}"
+                target_song["posterPath"] = f"images/{img_name}?v={int(time.time())}"
             except Exception as e:
                 add_log(f"⚠️ Error actualizando imagen: {e}")
 
@@ -907,6 +1090,18 @@ def edit_catalog_song(folder, song_id):
                 json.dump(songs, f, indent=4, ensure_ascii=False)
         except Exception as e:
             return jsonify({"error": f"Error guardando cambios: {str(e)}"}), 500
+
+    try:
+        import subir_r2
+        if subir_r2.is_r2_configured():
+            subir_r2.upload_single_file(json_path, f"{safe_folder}/ringtones.json")
+            if target_song.get("posterPath") and not remove_image:
+                poster_clean = target_song["posterPath"].split("?", 1)[0]
+                p_local = os.path.join(folder_dir, poster_clean.replace("/", os.sep))
+                if os.path.isfile(p_local):
+                    subir_r2.upload_single_file(p_local, f"{safe_folder}/{poster_clean}")
+    except Exception as e:
+        add_log(f"⚠️ Error sincronizando edición en R2: {e}")
 
     return jsonify({"success": True, "song": target_song})
 
@@ -948,7 +1143,7 @@ def delete_catalog_song(folder, song_id):
         deleted_audio = False
         deleted_poster = False
         if delete_files:
-            audio_rel = target_song.get("audioPath", "")
+            audio_rel = target_song.get("audioPath", "").split("?", 1)[0]
             if audio_rel:
                 audio_full = os.path.join(folder_dir, audio_rel.replace("/", os.sep))
                 if os.path.isfile(audio_full):
@@ -958,7 +1153,7 @@ def delete_catalog_song(folder, song_id):
                     except Exception as e:
                         add_log(f"⚠️ No se pudo eliminar archivo de audio: {e}")
 
-            poster_rel = target_song.get("posterPath", "")
+            poster_rel = target_song.get("posterPath", "").split("?", 1)[0]
             if poster_rel:
                 poster_full = os.path.join(folder_dir, poster_rel.replace("/", os.sep))
                 if os.path.isfile(poster_full):
@@ -973,6 +1168,18 @@ def delete_catalog_song(folder, song_id):
                 json.dump(remaining_songs, f, indent=4, ensure_ascii=False)
         except Exception as e:
             return jsonify({"error": f"Error guardando ringtones.json tras borrado: {str(e)}"}), 500
+
+    try:
+        import subir_r2
+        if subir_r2.is_r2_configured():
+            subir_r2.upload_single_file(json_path, f"{safe_folder}/ringtones.json")
+            if delete_files:
+                if target_song.get("audioPath"):
+                    subir_r2.delete_single_key(f"{safe_folder}/{target_song['audioPath'].split('?', 1)[0]}")
+                if target_song.get("posterPath"):
+                    subir_r2.delete_single_key(f"{safe_folder}/{target_song['posterPath'].split('?', 1)[0]}")
+    except Exception as e:
+        add_log(f"⚠️ Error sincronizando borrado en R2: {e}")
 
     return jsonify({
         "success": True,
@@ -1017,6 +1224,7 @@ def run_script():
         "baserow": "Scripts/descargar_canciones_baserow.py",
         "exportar": "Scripts/exportar_catalogo.py",
         "subir_github": "Scripts/subir_github.py",
+        "subir_r2": "Scripts/subir_r2.py",
         "purgar_cdn": "Scripts/purgar_cdn.py"
     }
     
@@ -1055,7 +1263,7 @@ def run_script():
         if not genero:
             return jsonify({"error": "Debes especificar el género a exportar"}), 400
         args = [genero]
-    elif script_name == "purgar_cdn":
+    elif script_name in ("purgar_cdn", "subir_r2"):
         target = data.get("target", "")
         if target:
             args = [target]
