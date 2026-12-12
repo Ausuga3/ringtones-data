@@ -1,0 +1,548 @@
+[
+    {
+        "id": "1",
+        "title": "Gasolina",
+        "subtitle": "Daddy Yankee",
+        "audioPath": "audios/daddy-yankee-gasolina.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "2",
+        "title": "Dale Don Dale",
+        "subtitle": "Don Omar",
+        "audioPath": "audios/don-omar-dale-don-dale.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "3",
+        "title": "Rakata",
+        "subtitle": "Wisin & Yandel",
+        "audioPath": "audios/wisin-yandel-rakata.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "4",
+        "title": "Pa' Que Retozen",
+        "subtitle": "Tego Calderón",
+        "audioPath": "audios/tego-calderon-pa-que-retozen.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "5",
+        "title": "Baila Morena",
+        "subtitle": "Hector El Father",
+        "audioPath": "audios/hector-el-father-baila-morena.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "6",
+        "title": "Yo Voy",
+        "subtitle": "Zion & Lennox",
+        "audioPath": "audios/zion-lennox-yo-voy.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "7",
+        "title": "Mayor Que Yo",
+        "subtitle": "Luny Tunes",
+        "audioPath": "audios/luny-tunes-mayor-que-yo.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "8",
+        "title": "Quiero Bailar",
+        "subtitle": "Ivy Queen",
+        "audioPath": "audios/ivy-queen-quiero-bailar.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "9",
+        "title": "Dile",
+        "subtitle": "Don Omar",
+        "audioPath": "audios/don-omar-dile.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "10",
+        "title": "Caile",
+        "subtitle": "Tito El Bambino",
+        "audioPath": "audios/tito-el-bambino-caile.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "11",
+        "title": "Lo Que Pasó, Pasó",
+        "subtitle": "Daddy Yankee",
+        "audioPath": "audios/daddy-yankee-lo-que-paso-paso.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "12",
+        "title": "Pam Pam",
+        "subtitle": "Wisin & Yandel",
+        "audioPath": "audios/wisin-yandel-pam-pam.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "13",
+        "title": "Atrévete-Te-Te",
+        "subtitle": "Calle 13",
+        "audioPath": "audios/calle-13-atrevete-te-te.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "14",
+        "title": "5 Letras",
+        "subtitle": "Alexis & Fido",
+        "audioPath": "audios/alexis-fido-5-letras.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "15",
+        "title": "Guatauba",
+        "subtitle": "Plan B",
+        "audioPath": "audios/plan-b-guatauba.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "16",
+        "title": "Gata Fiera",
+        "subtitle": "Trebol Clan",
+        "audioPath": "audios/trebol-clan-gata-fiera.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "17",
+        "title": "Pobre Diabla",
+        "subtitle": "Don Omar",
+        "audioPath": "audios/don-omar-pobre-diabla.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "18",
+        "title": "Rompe",
+        "subtitle": "Daddy Yankee",
+        "audioPath": "audios/daddy-yankee-rompe.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "19",
+        "title": "Felina",
+        "subtitle": "Hector & Tito",
+        "audioPath": "audios/hector-tito-felina.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "20",
+        "title": "Llamé Pa' Verte",
+        "subtitle": "Wisin & Yandel",
+        "audioPath": "audios/wisin-yandel-llame-pa-verte.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "21",
+        "title": "Zun Da Da",
+        "subtitle": "Zion",
+        "audioPath": "audios/zion-zun-da-da.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "22",
+        "title": "Punto y Aparte",
+        "subtitle": "Tego Calderón",
+        "audioPath": "audios/tego-calderon-punto-y-aparte.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "23",
+        "title": "Mi Cama Huele A Ti",
+        "subtitle": "Tito El Bambino",
+        "audioPath": "audios/tito-el-bambino-mi-cama-huele-a-ti.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "24",
+        "title": "Ven Bailalo",
+        "subtitle": "Angel & Khriz",
+        "audioPath": "audios/angel-khriz-ven-bailalo.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "25",
+        "title": "Down",
+        "subtitle": "Rakim & Ken-Y",
+        "audioPath": "audios/rakim-ken-y-down.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "26",
+        "title": "Ella Me Levantó",
+        "subtitle": "Daddy Yankee",
+        "audioPath": "audios/daddy-yankee-ella-me-levanto.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "27",
+        "title": "Pegao",
+        "subtitle": "Wisin & Yandel",
+        "audioPath": "audios/wisin-yandel-pegao.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "28",
+        "title": "Salió El Sol",
+        "subtitle": "Don Omar",
+        "audioPath": "audios/don-omar-salio-el-sol.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "29",
+        "title": "Sola",
+        "subtitle": "Hector El Father",
+        "audioPath": "audios/hector-el-father-sola.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "30",
+        "title": "Frikitona",
+        "subtitle": "Plan B",
+        "audioPath": "audios/plan-b-frikitona.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "31",
+        "title": "Aparentemente",
+        "subtitle": "Yaga & Mackie",
+        "audioPath": "audios/yaga-mackie-aparentemente.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "32",
+        "title": "El Doctorado",
+        "subtitle": "Tony Dize",
+        "audioPath": "audios/tony-dize-el-doctorado.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "33",
+        "title": "Eso Ehh...",
+        "subtitle": "Alexis & Fido",
+        "audioPath": "audios/alexis-fido-eso-ehh....mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "34",
+        "title": "No Te Veo",
+        "subtitle": "Jowell & Randy",
+        "audioPath": "audios/jowell-randy-no-te-veo.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "35",
+        "title": "Tu Te Imaginas",
+        "subtitle": "De La Ghetto",
+        "audioPath": "audios/de-la-ghetto-tu-te-imaginas.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "36",
+        "title": "Llamado De Emergencia",
+        "subtitle": "Daddy Yankee",
+        "audioPath": "audios/daddy-yankee-llamado-de-emergencia.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "37",
+        "title": "Virtual Diva",
+        "subtitle": "Don Omar",
+        "audioPath": "audios/don-omar-virtual-diva.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "38",
+        "title": "Abusadora",
+        "subtitle": "Wisin & Yandel",
+        "audioPath": "audios/wisin-yandel-abusadora.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "39",
+        "title": "Pasarela",
+        "subtitle": "Ñejo & Dalmata",
+        "audioPath": "audios/nejo-dalmata-pasarela.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "40",
+        "title": "Luna",
+        "subtitle": "Feid",
+        "audioPath": "audios/feid-luna.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "41",
+        "title": "Classy 101",
+        "subtitle": "Feid",
+        "audioPath": "audios/feid-classy-101.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "42",
+        "title": "Efecto",
+        "subtitle": "Bad Bunny",
+        "audioPath": "audios/bad-bunny-efecto.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "43",
+        "title": "PROVENZA",
+        "subtitle": "Karol G",
+        "audioPath": "audios/karol-g-provenza.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "44",
+        "title": "Todo De Ti",
+        "subtitle": "Rauw Alejandro",
+        "audioPath": "audios/rauw-alejandro-todo-de-ti.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "45",
+        "title": "Tití Me Preguntó",
+        "subtitle": "Bad Bunny",
+        "audioPath": "audios/bad-bunny-titi-me-pregunto.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "46",
+        "title": "TQG",
+        "subtitle": "Karol G",
+        "audioPath": "audios/karol-g-tqg.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "47",
+        "title": "DILUVIO",
+        "subtitle": "Rauw Alejandro",
+        "audioPath": "audios/rauw-alejandro-diluvio.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "48",
+        "title": "LALA",
+        "subtitle": "Myke Towers",
+        "audioPath": "audios/myke-towers-lala.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "49",
+        "title": "La Falda",
+        "subtitle": "Myke Towers",
+        "audioPath": "audios/myke-towers-la-falda.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "50",
+        "title": "In Da Getto",
+        "subtitle": "J Balvin",
+        "audioPath": "audios/j-balvin-in-da-getto.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "51",
+        "title": "Bzrp Music Sessions, Vol. 52",
+        "subtitle": "Quevedo",
+        "audioPath": "audios/quevedo-bzrp-music-sessions-vol.-52.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "52",
+        "title": "La Inocente",
+        "subtitle": "Mora",
+        "audioPath": "audios/mora-la-inocente.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "53",
+        "title": "Yandel 150",
+        "subtitle": "Yandel",
+        "audioPath": "audios/yandel-yandel-150.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "54",
+        "title": "Mi Gente",
+        "subtitle": "J Balvin",
+        "audioPath": "audios/j-balvin-mi-gente.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "55",
+        "title": "Noche de Entierro",
+        "subtitle": "Luny Tunes",
+        "audioPath": "audios/luny-tunes-noche-de-entierro.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "56",
+        "title": "Ay Vamos",
+        "subtitle": "J Balvin",
+        "audioPath": "audios/j-balvin-ay-vamos.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "57",
+        "title": "Una Noche en Medellín",
+        "subtitle": "Cris Mj",
+        "audioPath": "audios/cris-mj-una-noche-en-medellin.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "58",
+        "title": "El Perdón",
+        "subtitle": "Nicky Jam",
+        "audioPath": "audios/nicky-jam-el-perdon.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "59",
+        "title": "Felices los 4",
+        "subtitle": "Maluma",
+        "audioPath": "audios/maluma-felices-los-4.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "60",
+        "title": "Hawái",
+        "subtitle": "Maluma",
+        "audioPath": "audios/maluma-hawai.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "61",
+        "title": "Hasta el Amanecer",
+        "subtitle": "Nicky Jam",
+        "audioPath": "audios/nicky-jam-hasta-el-amanecer.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "62",
+        "title": "Se Preparó",
+        "subtitle": "Ozuna",
+        "audioPath": "audios/ozuna-se-preparo.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "63",
+        "title": "Dile Que Tu Me Quieres",
+        "subtitle": "Ozuna",
+        "audioPath": "audios/ozuna-dile-que-tu-me-quieres.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "64",
+        "title": "Chillax",
+        "subtitle": "Farruko",
+        "audioPath": "audios/farruko-chillax.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "65",
+        "title": "Criminal",
+        "subtitle": "Natti Natasha",
+        "audioPath": "audios/natti-natasha-criminal.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "66",
+        "title": "Mayores",
+        "subtitle": "Becky G",
+        "audioPath": "audios/becky-g-mayores.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "67",
+        "title": "Otro Trago",
+        "subtitle": "Sech",
+        "audioPath": "audios/sech-otro-trago.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "68",
+        "title": "Pose",
+        "subtitle": "Daddy Yankee",
+        "audioPath": "audios/daddy-yankee-pose.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "69",
+        "title": "Danza Kuduro",
+        "subtitle": "Don Omar",
+        "audioPath": "audios/don-omar-danza-kuduro.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "70",
+        "title": "Es Un Secreto",
+        "subtitle": "Plan B",
+        "audioPath": "audios/plan-b-es-un-secreto.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "71",
+        "title": "Pierdo La Cabeza",
+        "subtitle": "Zion & Lennox",
+        "audioPath": "audios/zion-lennox-pierdo-la-cabeza.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "72",
+        "title": "Me Estás Tentando",
+        "subtitle": "Wisin & Yandel",
+        "audioPath": "audios/wisin-yandel-me-estas-tentando.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "73",
+        "title": "Por Amar a Ciegas",
+        "subtitle": "Arcángel",
+        "audioPath": "audios/arcangel-por-amar-a-ciegas.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "74",
+        "title": "Reggaeton Champagne",
+        "subtitle": "Dani Flow",
+        "audioPath": "audios/dani-flow-reggaeton-champagne.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "75",
+        "title": "Mujeriego",
+        "subtitle": "Ryan Castro",
+        "audioPath": "audios/ryan-castro-mujeriego.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "76",
+        "title": "Gatita",
+        "subtitle": "Bellakath",
+        "audioPath": "audios/bellakath-gatita.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "77",
+        "title": "Medallo",
+        "subtitle": "Blessd",
+        "audioPath": "audios/blessd-medallo.mp3",
+        "posterPath": ""
+    },
+    {
+        "id": "78",
+        "title": "AM",
+        "subtitle": "Nio Garcia",
+        "audioPath": "audios/nio-garcia-am.mp3",
+        "posterPath": ""
+    }
+]
