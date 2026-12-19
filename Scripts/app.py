@@ -873,10 +873,10 @@ def git_sync_api():
 
 CDN_REPO_BASE = "https://cdn.jsdelivr.net/gh/DeliaDevS2/ringtones-data@main"
 
-def _get_cdn_base():
+def _get_cdn_base(folder=None):
     try:
         import subir_r2
-        url = subir_r2.load_r2_config().get("public_base_url", "").strip().rstrip("/")
+        url = subir_r2.load_r2_config(folder).get("public_base_url", "").strip().rstrip("/")
         if url and "<" not in url:
             return url
     except Exception:
@@ -886,8 +886,8 @@ def _get_cdn_base():
 def _get_r2_keys_safe(safe_folder):
     try:
         import subir_r2
-        if subir_r2.is_r2_configured():
-            return subir_r2.list_bucket_objects(prefix=safe_folder), True
+        if subir_r2.is_r2_configured(safe_folder):
+            return subir_r2.list_bucket_objects(prefix=safe_folder, folder=safe_folder), True
     except Exception as e:
         add_log(f"⚠️ No se pudo consultar R2 para {safe_folder}: {e}")
     return {}, False
@@ -899,7 +899,7 @@ def get_catalog_songs(folder):
         return jsonify({"error": "Carpeta inválida"}), 400
 
     source_mode = (request.args.get("source") or "local").strip().lower()
-    cdn_base = _get_cdn_base()
+    cdn_base = _get_cdn_base(safe_folder)
     folder_dir = os.path.join(base_dir, safe_folder)
     if not os.path.isdir(folder_dir) and source_mode != "cloud":
         return jsonify({"error": f"La carpeta '{safe_folder}' no existe."}), 404
@@ -1093,13 +1093,13 @@ def edit_catalog_song(folder, song_id):
 
     try:
         import subir_r2
-        if subir_r2.is_r2_configured():
-            subir_r2.upload_single_file(json_path, f"{safe_folder}/ringtones.json")
+        if subir_r2.is_r2_configured(safe_folder):
+            subir_r2.upload_single_file(json_path, f"{safe_folder}/ringtones.json", folder=safe_folder)
             if target_song.get("posterPath") and not remove_image:
                 poster_clean = target_song["posterPath"].split("?", 1)[0]
                 p_local = os.path.join(folder_dir, poster_clean.replace("/", os.sep))
                 if os.path.isfile(p_local):
-                    subir_r2.upload_single_file(p_local, f"{safe_folder}/{poster_clean}")
+                    subir_r2.upload_single_file(p_local, f"{safe_folder}/{poster_clean}", folder=safe_folder)
     except Exception as e:
         add_log(f"⚠️ Error sincronizando edición en R2: {e}")
 
@@ -1171,13 +1171,13 @@ def delete_catalog_song(folder, song_id):
 
     try:
         import subir_r2
-        if subir_r2.is_r2_configured():
-            subir_r2.upload_single_file(json_path, f"{safe_folder}/ringtones.json")
+        if subir_r2.is_r2_configured(safe_folder):
+            subir_r2.upload_single_file(json_path, f"{safe_folder}/ringtones.json", folder=safe_folder)
             if delete_files:
                 if target_song.get("audioPath"):
-                    subir_r2.delete_single_key(f"{safe_folder}/{target_song['audioPath'].split('?', 1)[0]}")
+                    subir_r2.delete_single_key(f"{safe_folder}/{target_song['audioPath'].split('?', 1)[0]}", folder=safe_folder)
                 if target_song.get("posterPath"):
-                    subir_r2.delete_single_key(f"{safe_folder}/{target_song['posterPath'].split('?', 1)[0]}")
+                    subir_r2.delete_single_key(f"{safe_folder}/{target_song['posterPath'].split('?', 1)[0]}", folder=safe_folder)
     except Exception as e:
         add_log(f"⚠️ Error sincronizando borrado en R2: {e}")
 

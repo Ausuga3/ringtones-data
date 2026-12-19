@@ -18,7 +18,7 @@ def print_out(msg):
     sys.stdout.flush()
 
 
-def load_r2_config():
+def load_r2_config(folder=None):
     cfg = {
         "bucket_name": "",
         "endpoint_url": "",
@@ -31,7 +31,13 @@ def load_r2_config():
             with open(CONFIG_PATH, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, dict):
-                    cfg.update({k: str(v).strip() for k, v in data.items() if v is not None})
+                    if "default" in data or (folder and folder in data):
+                        base_profile = data.get("default") if isinstance(data.get("default"), dict) else {}
+                        folder_profile = data.get(folder) if (folder and isinstance(data.get(folder), dict)) else {}
+                        for src in (base_profile, folder_profile):
+                            cfg.update({k: str(v).strip() for k, v in src.items() if v is not None})
+                    else:
+                        cfg.update({k: str(v).strip() for k, v in data.items() if v is not None and not isinstance(v, dict)})
         except Exception as e:
             print_out(f"[AVISO] No se pudo leer r2_config.json: {e}")
 
@@ -44,16 +50,17 @@ def load_r2_config():
     return cfg
 
 
-def is_r2_configured():
-    cfg = load_r2_config()
+def is_r2_configured(folder=None):
+    cfg = load_r2_config(folder)
     return bool(cfg["bucket_name"] and cfg["endpoint_url"] and cfg["access_key_id"] and cfg["secret_access_key"])
 
 
-def get_s3_client():
-    cfg = load_r2_config()
+def get_s3_client(folder=None):
+    cfg = load_r2_config(folder)
     if not (cfg["endpoint_url"] and cfg["access_key_id"] and cfg["secret_access_key"]):
+        profile_name = folder if folder else "default"
         raise RuntimeError(
-            "Faltan credenciales de Cloudflare R2 en Scripts/r2_config.json "
+            f"Faltan credenciales de Cloudflare R2 en Scripts/r2_config.json para '{profile_name}' "
             "(access_key_id, secret_access_key, endpoint_url)."
         )
     client = boto3.client(
@@ -91,9 +98,9 @@ def file_md5(path: str) -> str:
     return h.hexdigest()
 
 
-def list_bucket_objects(prefix: str = ""):
+def list_bucket_objects(prefix: str = "", folder=None):
     """Retorna dict {rel_key: {'size': int, 'etag': str}} del bucket R2."""
-    s3, bucket = get_s3_client()
+    s3, bucket = get_s3_client(folder)
     result = {}
     paginator = s3.get_paginator("list_objects_v2")
     kwargs = {"Bucket": bucket}
@@ -108,10 +115,10 @@ def list_bucket_objects(prefix: str = ""):
     return result
 
 
-def upload_single_file(local_path: str, rel_key: str):
-    if not is_r2_configured():
+def upload_single_file(local_path: str, rel_key: str, folder=None):
+    if not is_r2_configured(folder):
         return False
-    s3, bucket = get_s3_client()
+    s3, bucket = get_s3_client(folder)
     rel_key = rel_key.replace("\\", "/").lstrip("/")
     s3.upload_file(
         local_path,
@@ -122,10 +129,10 @@ def upload_single_file(local_path: str, rel_key: str):
     return True
 
 
-def delete_single_key(rel_key: str):
-    if not is_r2_configured():
+def delete_single_key(rel_key: str, folder=None):
+    if not is_r2_configured(folder):
         return False
-    s3, bucket = get_s3_client()
+    s3, bucket = get_s3_client(folder)
     rel_key = rel_key.replace("\\", "/").lstrip("/")
     s3.delete_object(Bucket=bucket, Key=rel_key)
     return True
@@ -140,64 +147,46 @@ def discover_flavor_folders():
     return folders
 
 
-def sync_r2(target_folder=None):
-    print_out("=================================================")
-    print_out(" SINCRONIZANDO CATALOGO CON CLOUDFLARE R2")
-    print_out("=================================================")
-
-    if not is_r2_configured():
-        print_out("[ERROR] Configura tus claves R2 en: Scripts/r2_config.json")
+def _sync_single_folder(folder: str):
+    if not is_r2_configured(folder):
+        print_out(f"[ERROR] Configura tus claves R2 en Scripts/r2_config.json para '{folder}'")
         return False
 
-    folders = discover_flavor_folders()
-    if target_folder and target_folder not in ("*", "todas"):
-        if target_folder in folders:
-            folders = [target_folder]
-        else:
-            print_out(f"[ERROR] La carpeta '{target_folder}' no existe o no tiene audios.")
-            return False
-
-    if not folders:
-        print_out("[AVISO] No se encontraron carpetas con audios para sincronizar.")
-        return True
-
-    s3, bucket = get_s3_client()
-    prefix = folders[0] if len(folders) == 1 else ""
-    print_out(f"[INFO] Consultando archivos actuales en R2 (bucket: {bucket})...")
-    existing = list_bucket_objects(prefix=prefix)
-    print_out(f"[INFO] Objetos encontrados en R2: {len(existing)}")
+    s3, bucket = get_s3_client(folder)
+    print_out(f"\n[INFO] Carpeta '{folder}' -> Consultando R2 (bucket: {bucket})...")
+    existing = list_bucket_objects(prefix=folder, folder=folder)
+    print_out(f"[INFO] Objetos encontrados en R2 para '{folder}': {len(existing)}")
 
     to_upload = []
     skipped = 0
 
-    for folder in folders:
-        fdir = os.path.join(BASE_DIR, folder)
-        for root, _, files in os.walk(fdir):
-            for fname in files:
-                ext = os.path.splitext(fname)[1].lower()
-                if ext not in ALLOWED_EXTS:
-                    continue
-                full_path = os.path.join(root, fname)
-                rel_key = os.path.relpath(full_path, BASE_DIR).replace("\\", "/")
-                local_size = os.path.getsize(full_path)
-                remote = existing.get(rel_key)
+    fdir = os.path.join(BASE_DIR, folder)
+    for root, _, files in os.walk(fdir):
+        for fname in files:
+            ext = os.path.splitext(fname)[1].lower()
+            if ext not in ALLOWED_EXTS:
+                continue
+            full_path = os.path.join(root, fname)
+            rel_key = os.path.relpath(full_path, BASE_DIR).replace("\\", "/")
+            local_size = os.path.getsize(full_path)
+            remote = existing.get(rel_key)
 
-                if remote is not None:
-                    # Para ringtones.json comparamos MD5 exacto; para media basta tamaño (si no es multipart)
-                    if fname == "ringtones.json":
-                        if remote["size"] == local_size and remote["etag"] == file_md5(full_path):
-                            skipped += 1
-                            continue
-                    elif remote["size"] == local_size:
+            if remote is not None:
+                # Para ringtones.json comparamos MD5 exacto; para media basta tamaño (si no es multipart)
+                if fname == "ringtones.json":
+                    if remote["size"] == local_size and remote["etag"] == file_md5(full_path):
                         skipped += 1
                         continue
+                elif remote["size"] == local_size:
+                    skipped += 1
+                    continue
 
-                to_upload.append((full_path, rel_key))
+            to_upload.append((full_path, rel_key))
 
-    print_out(f"[INFO] Sin cambios (omitidos): {skipped} | Nuevos/Modificados por subir: {len(to_upload)}")
+    print_out(f"[INFO] '{folder}' -> Sin cambios (omitidos): {skipped} | Nuevos/Modificados por subir: {len(to_upload)}")
 
     if not to_upload:
-        print_out("\n[OK] Cloudflare R2 ya esta 100% al dia.")
+        print_out(f"[OK] '{folder}' ya esta 100% al dia en Cloudflare R2.")
         return True
 
     def _upload(item):
@@ -224,10 +213,36 @@ def sync_r2(target_folder=None):
                 errors.append(str(e))
                 print_out(f"  [ERROR] {e}")
 
-    print_out("\n=================================================")
-    print_out(f" RESUMEN R2: Subidos={len(to_upload) - len(errors)} | Omitidos={skipped} | Errores={len(errors)}")
-    print_out("=================================================")
+    print_out(f" RESUMEN '{folder}': Subidos={len(to_upload) - len(errors)} | Omitidos={skipped} | Errores={len(errors)}")
     return len(errors) == 0
+
+
+def sync_r2(target_folder=None):
+    print_out("=================================================")
+    print_out(" SINCRONIZANDO CATALOGO CON CLOUDFLARE R2")
+    print_out("=================================================")
+
+    folders = discover_flavor_folders()
+    if target_folder and target_folder not in ("*", "todas"):
+        if target_folder in folders:
+            folders = [target_folder]
+        else:
+            print_out(f"[ERROR] La carpeta '{target_folder}' no existe o no tiene audios.")
+            return False
+
+    if not folders:
+        print_out("[AVISO] No se encontraron carpetas con audios para sincronizar.")
+        return True
+
+    all_ok = True
+    for folder in folders:
+        if not _sync_single_folder(folder):
+            all_ok = False
+
+    print_out("\n=================================================")
+    print_out(" SINCRONIZACION R2 FINALIZADA")
+    print_out("=================================================")
+    return all_ok
 
 
 def interactive_menu():
