@@ -255,15 +255,27 @@ def interactive_menu():
     print_out("   SUBIR CATALOGO A CLOUDFLARE R2")
     print_out("=================================================")
     print_out(f" 0) Subir TODAS las carpetas ({len(folders)})")
+    if "rock" in folders:
+        print_out(f" T) Subir TODAS MENOS rock ({len(folders) - 1})")
     for i, f in enumerate(folders, 1):
         print_out(f" {i:2d}) {f}")
     print_out("")
-    choice = input("Elige 0 para TODAS, o numeros separados por coma (ej: 1, 3): ").strip()
+    choice = input("Elige 0 (todas), T (todas menos rock), o numeros separados por coma (ej: 1, 3): ").strip()
     if not choice:
         print_out("Cancelado.")
         return True
     if choice == "0":
         return sync_r2(None)
+    if choice.lower() == "t":
+        selected = [f for f in folders if f != "rock"]
+        if not selected:
+            print_out("[AVISO] No hay otras carpetas ademas de rock.")
+            return True
+        all_ok = True
+        for f in selected:
+            if not sync_r2(f):
+                all_ok = False
+        return all_ok
 
     selected = []
     for part in choice.split(","):
